@@ -20,9 +20,19 @@ import type {
 	McpSettingsResource,
 	McpTargetResource
 } from '@/api/configResourcesApi';
+import claudeIcon from '@/assets/claude-color.svg';
+import codexIcon from '@/assets/codex-color.svg';
+import cursorIcon from '@/assets/cursor.svg';
 import { ConfigDiffSaveActions } from '@/components/ConfigDiffDrawer';
 import { LostFieldsWarning, useChangedFields, useMergedEdits } from '@/components/EditorContracts';
 import { EnumSelector, type EnumSelectorOption } from '@/components/EnumSelector';
+import {
+	ChoiceVisual,
+	Explainer,
+	FanOutDiagram,
+	PipelineVisual,
+	TransformVisual
+} from '@/components/Explainer';
 import { FreeformCombobox } from '@/components/FreeformCombobox';
 import { GatewayBindingEditor, type GatewayBindingValue } from '@/components/GatewayBindingEditor';
 import { MiniMonacoEditor } from '@/components/MiniMonacoEditor';
@@ -236,6 +246,7 @@ export function McpServersPage() {
 			<PageHeader
 				title="MCP Servers"
 				description="Configure MCP targets served by the gateway."
+				help={<McpExplainer />}
 				actions={
 					<div className="button-row">
 						<Button
@@ -1451,4 +1462,108 @@ function schemaFromSource(value: string, mode: SchemaSourceMode): unknown {
 	if (mode === 'file') return { file: trimmed };
 	if (mode === 'url') return { url: trimmed };
 	return value;
+}
+
+function McpExplainer() {
+	return (
+		<Explainer
+			title="One endpoint for all your MCP servers"
+			description="Your AI apps connect to agentgateway once. It gathers every server you add behind that one address and sends each call where it belongs."
+			visual={
+				<FanOutDiagram
+					leftLabel="AI apps"
+					left={[
+						{ label: 'Claude Code', icon: <img src={claudeIcon} alt="" /> },
+						{ label: 'Codex', icon: <img src={codexIcon} alt="" /> },
+						{ label: 'Cursor', icon: <img src={cursorIcon} alt="" /> }
+					]}
+					hubLabel="One endpoint"
+					hub={{ title: 'agentgateway', tag: '/mcp' }}
+					rightLabel="MCP servers"
+					right={[{ label: 'github' }, { label: 'jira' }, { label: '+ yours', placeholder: true }]}
+				/>
+			}
+			steps={[
+				{
+					title: 'Add your servers',
+					body: 'Local commands, remote URLs or OpenAPI specs all work.'
+				},
+				{
+					title: 'Connect once',
+					body: 'Apps see every tool together, named like github_create_issue.'
+				},
+				{
+					title: 'Calls fan out',
+					body: 'Each call goes to the right server, with auth and policies applied.'
+				}
+			]}
+			topics={[
+				{
+					title: 'Tool names get a server prefix',
+					summary:
+						'With two or more servers, each tool is renamed so names never collide. The gateway uses the prefix to send each call to the right server.',
+					visual: (
+						<TransformVisual
+							before={{
+								label: 'Servers offer',
+								code: 'github: create_issue\njira:   create_issue'
+							}}
+							after={{ label: 'Apps see', code: 'github_create_issue\njira_create_issue' }}
+						/>
+					)
+				},
+				{
+					title: 'Local commands become remote servers',
+					summary:
+						"For a local command, the gateway runs the process itself and serves it over HTTP, so apps don't need to install anything.",
+					visual: (
+						<TransformVisual
+							before={{ label: 'You configure', code: 'uvx mcp-server-git' }}
+							after={{ label: 'Apps connect to', code: 'https://<gateway>/mcp' }}
+						/>
+					)
+				},
+				{
+					title: 'REST APIs become tools',
+					summary:
+						'Point at an OpenAPI spec and each operation becomes a tool, named by its operationId or by its method and path.',
+					visual: (
+						<TransformVisual
+							before={{ label: 'OpenAPI operation', code: 'GET /v1/products/{productId}' }}
+							after={{ label: 'MCP tool', code: 'getV1ProductsProductId\n  productId: string' }}
+						/>
+					)
+				},
+				{
+					title: 'Every call is checked',
+					summary:
+						"Apps sign in through your identity provider, rules can hide or block tools per user, guardrails inspect calls, and the gateway attaches each server's own credentials.",
+					visual: (
+						<PipelineVisual
+							stages={[
+								{ label: 'Sign in', detail: 'OAuth' },
+								{ label: 'Tool rules' },
+								{ label: 'Guardrails' },
+								{ label: 'Server', detail: 'its creds', hub: true }
+							]}
+						/>
+					)
+				},
+				{
+					title: 'Separate endpoints per team',
+					summary:
+						'Add more paths, each with its own servers and policies, so different teams see different tools.',
+					visual: (
+						<ChoiceVisual
+							from="<gateway>"
+							options={[
+								{ badge: '/mcp', label: 'github, jira' },
+								{ badge: '/eng/mcp', label: 'github, kubernetes' }
+							]}
+						/>
+					)
+				}
+			]}
+		/>
+	);
 }

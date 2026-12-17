@@ -328,11 +328,23 @@ function useFieldError<T extends HTMLElement>(
 	};
 }
 
-export function PageHeader(props: { title: string; description?: string; actions?: ReactNode }) {
+export function PageHeader(props: {
+	title: string;
+	description?: string;
+	help?: ReactNode;
+	actions?: ReactNode;
+}) {
 	return (
 		<div className="page-header">
 			<div>
-				<h2>{props.title}</h2>
+				{props.help ? (
+					<div className="page-title-row">
+						<h2>{props.title}</h2>
+						{props.help}
+					</div>
+				) : (
+					<h2>{props.title}</h2>
+				)}
 				{props.description ? <p>{props.description}</p> : null}
 			</div>
 			{props.actions ? <div className="page-actions">{props.actions}</div> : null}

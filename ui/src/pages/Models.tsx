@@ -26,6 +26,9 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 
 import type { ConfigResource } from '@/api/configResourcesApi';
 import { testChatModel } from '@/api/playgroundApi';
+import claudeIcon from '@/assets/claude-color.svg';
+import codexIcon from '@/assets/codex-color.svg';
+import cursorIcon from '@/assets/cursor.svg';
 import { CatalogModelSelector } from '@/components/CatalogModelSelector';
 import { ConfigDiffSaveActions } from '@/components/ConfigDiffDrawer';
 import {
@@ -34,6 +37,13 @@ import {
 	useMergedEdits,
 	useRowKeys
 } from '@/components/EditorContracts';
+import {
+	ChoiceVisual,
+	Explainer,
+	FanOutDiagram,
+	PipelineVisual,
+	TransformVisual
+} from '@/components/Explainer';
 import { MiniMonacoEditor } from '@/components/MiniMonacoEditor';
 import {
 	ButtonLink,
@@ -491,6 +501,7 @@ function ModelsEditorPage() {
 			<PageHeader
 				title="LLM Models"
 				description="Configure the models callers can request and the providers that serve them."
+				help={<LlmExplainer />}
 				actions={
 					<div className="button-row">
 						{!providerQuery.forbidden && (
@@ -2327,4 +2338,114 @@ function applyUpstreamMode(
 function authorizationSummary(rules: AuthzRule[] | null) {
 	if (!rules?.length) return rules ? 'No authorization rules configured' : undefined;
 	return `${rules.length} ${rules.length === 1 ? 'rule' : 'rules'} configured`;
+}
+
+function LlmExplainer() {
+	return (
+		<Explainer
+			title="One API for every model provider"
+			description="Your apps send model requests to agentgateway. It routes each one to the provider that serves it, using keys your apps never see."
+			visual={
+				<FanOutDiagram
+					leftLabel="AI apps"
+					left={[
+						{ label: 'Claude Code', icon: <img src={claudeIcon} alt="" /> },
+						{ label: 'Codex', icon: <img src={codexIcon} alt="" /> },
+						{ label: 'Cursor', icon: <img src={cursorIcon} alt="" /> }
+					]}
+					hubLabel="One endpoint"
+					hub={{ title: 'agentgateway', tag: '/v1' }}
+					rightLabel="Providers"
+					right={[
+						{ label: 'Anthropic', icon: <ProviderIcon provider="anthropic" /> },
+						{ label: 'OpenAI', icon: <ProviderIcon provider="openai" /> },
+						{ label: 'Gemini', icon: <ProviderIcon provider="gemini" /> }
+					]}
+				/>
+			}
+			steps={[
+				{
+					title: 'Add providers',
+					body: 'Store each provider key once, in the gateway.'
+				},
+				{
+					title: 'Point apps at /v1',
+					body: 'OpenAI and Anthropic style requests both work.'
+				},
+				{
+					title: 'Requests are routed',
+					body: 'Each model goes to its provider, with formats translated and usage tracked.'
+				}
+			]}
+			topics={[
+				{
+					title: 'Any app format, any provider',
+					summary:
+						'Apps can speak OpenAI, Anthropic or Gemini formats. The gateway converts each request to what the provider expects, and converts the response back.',
+					visual: (
+						<TransformVisual
+							before={{
+								label: 'App sends · Anthropic',
+								code: `POST /v1/messages
+model: gpt-5
+system: Be brief.
+messages:
+- user: Hi`
+							}}
+							after={{
+								label: 'OpenAI receives',
+								code: `POST /v1/chat/completions
+model: gpt-5
+messages:
+- system: Be brief.
+- user: Hi`
+							}}
+						/>
+					)
+				},
+				{
+					title: 'Virtual models',
+					summary:
+						'One model name that picks a real model per request: split traffic by weight, fail over when a provider is down, or choose by rules.',
+					visual: (
+						<ChoiceVisual
+							from='model: "fast"'
+							options={[
+								{ badge: '70%', label: 'claude-haiku on Anthropic' },
+								{ badge: '30%', label: 'gpt-5-mini on OpenAI' }
+							]}
+						/>
+					)
+				},
+				{
+					title: 'Two kinds of keys',
+					summary:
+						'Apps use gateway keys, which you can limit to certain models and give budgets. Provider keys never leave the gateway.',
+					visual: (
+						<TransformVisual
+							before={{ label: 'App sends', code: 'Authorization:\n  Bearer <gateway key>' }}
+							after={{ label: 'Anthropic receives', code: 'x-api-key:\n  <provider key>' }}
+						/>
+					)
+				},
+				{
+					title: 'Every request passes through policies',
+					summary:
+						'Budgets and rate limits cap spend, guardrails catch things like PII in prompts and responses, and each call is logged with its tokens and cost.',
+					visual: (
+						<PipelineVisual
+							stages={[
+								{ label: 'Auth' },
+								{ label: 'Limits' },
+								{ label: 'Guardrails' },
+								{ label: 'Provider', hub: true },
+								{ label: 'Cost & logs' }
+							]}
+						/>
+					)
+				}
+			]}
+			docsHref="https://agentgateway.dev/docs/standalone/latest/documentation/llm/about/"
+		/>
+	);
 }
