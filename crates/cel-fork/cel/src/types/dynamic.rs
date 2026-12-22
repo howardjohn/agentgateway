@@ -39,6 +39,12 @@ pub trait DynamicType: std::fmt::Debug + Send + Sync {
 		None
 	}
 
+	/// Whether this materializes to a map with no string keys other than those [`DynamicType::field`]
+	/// finds, so that a missing key can be determined without materializing.
+	fn is_map(&self) -> bool {
+		false
+	}
+
 	/// Resolves a method function by name.
 	#[allow(unused_variables)]
 	fn call_function<'a, 'rf>(
@@ -106,6 +112,10 @@ impl<'a> DynamicValue<'a> {
 			DynamicRef::Borrowed(dyn_ref) => (*dyn_ref).field(field),
 			DynamicRef::Owned(dyn_ref) => dyn_ref.field(field).map(|value| value.as_static()),
 		}
+	}
+
+	pub fn is_map(&self) -> bool {
+		self.as_ref().is_map()
 	}
 
 	pub fn call_function<'rf>(
@@ -311,6 +321,10 @@ impl DynamicType for std::collections::HashMap<String, String> {
 	fn field(&self, field: &str) -> Option<Value<'_>> {
 		self.get(field).map(|v| Value::from(v.as_str()))
 	}
+
+	fn is_map(&self) -> bool {
+		true
+	}
 }
 
 impl DynamicFlatten for std::collections::HashMap<String, String> {
@@ -338,6 +352,10 @@ impl<T: DynamicType + ?Sized> DynamicType for &T {
 
 	fn field(&self, field: &str) -> Option<Value<'_>> {
 		(*self).field(field)
+	}
+
+	fn is_map(&self) -> bool {
+		(*self).is_map()
 	}
 
 	fn call_function<'a, 'rf>(
@@ -381,6 +399,9 @@ where
 	fn field(&self, field: &str) -> Option<Value<'_>> {
 		self.as_ref().field(field)
 	}
+	fn is_map(&self) -> bool {
+		self.as_ref().is_map()
+	}
 	fn call_function<'a, 'rf>(
 		&self,
 		name: &str,
@@ -413,6 +434,9 @@ where
 			Some(v) => v.field(field),
 			None => None,
 		}
+	}
+	fn is_map(&self) -> bool {
+		self.as_ref().is_some_and(|v| v.is_map())
 	}
 	fn call_function<'a, 'rf>(
 		&self,
@@ -488,6 +512,10 @@ impl DynamicType for serde_json::Value {
 			_ => None,
 		}
 	}
+
+	fn is_map(&self) -> bool {
+		self.is_object()
+	}
 }
 
 impl DynamicFlatten for serde_json::Value {
@@ -514,6 +542,10 @@ impl DynamicType for serde_json::Map<String, serde_json::Value> {
 	fn field(&self, field: &str) -> Option<Value<'_>> {
 		let v = self.get(field)?;
 		Some(types::dynamic::maybe_materialize(v))
+	}
+
+	fn is_map(&self) -> bool {
+		true
 	}
 }
 

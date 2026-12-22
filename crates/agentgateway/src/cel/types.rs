@@ -2171,6 +2171,10 @@ impl DynamicType for Headers<'_> {
 		self.lookup_value(field)
 	}
 
+	fn is_map(&self) -> bool {
+		true
+	}
+
 	fn call_function<'a, 'rf>(
 		&self,
 		name: &str,
@@ -2296,6 +2300,10 @@ where
 			Some(t) => t.field(field),
 			None => None,
 		}
+	}
+
+	fn is_map(&self) -> bool {
+		self.deref().is_some_and(|t| t.is_map())
 	}
 }
 

@@ -570,6 +570,10 @@ impl DynamicType for Claims {
 			_ => self.inner.field(field),
 		}
 	}
+
+	fn is_map(&self) -> bool {
+		true
+	}
 }
 
 impl Serialize for Claims {

@@ -825,11 +825,15 @@ impl<'a> Value<'a> {
 					let right = resolve(&call.args[1])?;
 					if let Value::Dynamic(d) = &right
 						&& let Value::String(k) = left.as_ref()
-						&& d.field(k.as_ref()).is_some()
 					{
 						// Optimistically attempt to lookup without materializing.
 						// This will fail for lists, string vs string, etc and fallback to slow path.
-						return Value::Bool(true).into();
+						if d.field(k.as_ref()).is_some() {
+							return Value::Bool(true).into();
+						}
+						if d.is_map() {
+							return Value::Bool(false).into();
+						}
 					}
 					match (left.as_ref(), right.always_materialize_owned()) {
 						(Value::String(l), Value::String(r)) => {
