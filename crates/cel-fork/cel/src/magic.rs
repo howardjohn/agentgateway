@@ -46,6 +46,14 @@ pub trait FromValue<'a> {
 	fn from_value(value: &Value<'a>) -> Result<Self, ExecutionError>
 	where
 		Self: Sized;
+
+	/// Like [`FromValue::from_value`], but may reuse the value instead of copying from it.
+	fn from_owned_value(value: Value<'a>) -> Result<Self, ExecutionError>
+	where
+		Self: Sized,
+	{
+		Self::from_value(&value)
+	}
 }
 
 impl<'a> FromValue<'a> for Arc<str> {
@@ -62,7 +70,11 @@ impl<'a> FromValue<'a> for Value<'a> {
 	where
 		Self: Sized,
 	{
-		Ok(value.clone().always_materialize_owned())
+		Ok(value.always_materialize().into_owned())
+	}
+
+	fn from_owned_value(value: Value<'a>) -> Result<Self, ExecutionError> {
+		Ok(value.always_materialize_owned())
 	}
 }
 

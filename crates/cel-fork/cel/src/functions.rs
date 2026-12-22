@@ -66,15 +66,13 @@ impl<'a, 'vars: 'a, 'rf> FunctionContext<'vars, 'rf> {
 		}
 	}
 	pub fn this_or_arg<T: FromValue<'a>>(&self) -> Result<T> {
-		match self.this() {
-			Err(ExecutionError::MissingArgumentOrTarget) => self.arg(0),
-			other => other,
+		match &self.this {
+			Some(this) => T::from_value(this),
+			None => self.arg(0),
 		}
 	}
 	pub fn this_or_arg_value(&self) -> Result<Value<'a>> {
-		self
-			.this_or_arg::<Value>()
-			.map(|v| v.always_materialize_owned())
+		self.this_or_arg()
 	}
 	pub fn value(&self, index: usize) -> Result<Value<'a>> {
 		self
@@ -90,8 +88,7 @@ impl<'a, 'vars: 'a, 'rf> FunctionContext<'vars, 'rf> {
 	}
 
 	pub fn arg<T: FromValue<'a>>(&self, index: usize) -> Result<T> {
-		let v = self.value(index)?;
-		T::from_value(&v)
+		T::from_owned_value(self.value(index)?)
 	}
 
 	pub fn ident(&self, index: usize) -> Result<&'a str> {

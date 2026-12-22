@@ -94,6 +94,7 @@ impl<'a> Value<'a> {
 			Value::Dynamic(DynamicValue::new(self))
 		}
 	}
+	#[inline]
 	pub fn always_materialize(&self) -> Cow<'_, Value<'a>> {
 		if let Value::Dynamic(d) = self {
 			Cow::Owned(d.materialize())
@@ -101,6 +102,7 @@ impl<'a> Value<'a> {
 			Cow::Borrowed(self)
 		}
 	}
+	#[inline]
 	pub fn always_materialize_owned(self) -> Value<'a> {
 		if let Value::Dynamic(d) = self {
 			d.materialize()
@@ -1051,32 +1053,28 @@ impl<'a> Value<'a> {
 					let mut fctx = FunctionContext::new(&call.func_name, None, ctx, &call.args, resolver);
 					return (func)(&mut fctx);
 				}
-				let tgt = Some(resolve(target)?);
+				let tgt = resolve(target)?;
 
 				// Try call_function first for opaque and dynamic objects.
-				if let Some(Value::Object(ob)) = &tgt {
-					let ob = ob.clone();
+				if let Value::Object(ob) = &tgt {
 					let mut fctx = FunctionContext::new(&call.func_name, None, ctx, &call.args, resolver);
 					if let Some(result) = ob.call_function(call.func_name.as_str(), &mut fctx) {
 						return result;
 					}
 				}
-				if let Some(Value::Dynamic(dynamic)) = &tgt {
+				if let Value::Dynamic(dynamic) = &tgt {
 					let mut fctx = FunctionContext::new(&call.func_name, None, ctx, &call.args, resolver);
 					if let Some(result) = dynamic.call_function(call.func_name.as_str(), &mut fctx) {
 						return result;
 					}
 				}
 
-				// Fall back to qualified_func or ctx.get_function
-				let Some(func) = qualified_func.or_else(|| ctx.get_function(call.func_name.as_str()))
-				else {
+				let Some(func) = ctx.get_function(call.func_name.as_str()) else {
 					return Err(ExecutionError::UndeclaredReference(
 						call.func_name.clone().into(),
 					));
 				};
-				let mut fctx =
-					FunctionContext::new(&call.func_name, tgt.clone(), ctx, &call.args, resolver);
+				let mut fctx = FunctionContext::new(&call.func_name, Some(tgt), ctx, &call.args, resolver);
 				(func)(&mut fctx)
 			},
 		}
