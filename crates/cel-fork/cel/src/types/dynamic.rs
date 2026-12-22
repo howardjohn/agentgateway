@@ -8,7 +8,7 @@ use vector_map::VecMap;
 
 use crate::Value;
 use crate::functions::FunctionContext;
-use crate::objects::StringValue;
+use crate::objects::{ListValue, StringValue};
 
 pub fn maybe_materialize_optional<T: DynamicType>(t: &Option<T>) -> Value<'_> {
 	match t {
@@ -427,6 +427,18 @@ where
 	}
 }
 
+/// Converts an element of a JSON array, borrowing its strings. Like in a serialized value, and unlike
+/// in a JSON number that is looked up directly, integers that are not negative become uints.
+fn json_element(element: &serde_json::Value) -> Value<'_> {
+	match element {
+		serde_json::Value::Number(n) => match n.as_u64() {
+			Some(n) => Value::UInt(n),
+			None => element.materialize(),
+		},
+		_ => element.materialize(),
+	}
+}
+
 impl DynamicType for serde_json::Value {
 	fn auto_materialize(&self) -> bool {
 		!matches!(
@@ -448,7 +460,9 @@ impl DynamicType for serde_json::Value {
 				}
 			},
 			serde_json::Value::String(v) => Value::String(StringValue::Borrowed(v.as_str())),
-			serde_json::Value::Array(v) => to_value(v).unwrap(),
+			serde_json::Value::Array(v) => Value::List(ListValue::PartiallyOwned(
+				v.iter().map(json_element).collect(),
+			)),
 			serde_json::Value::Object(v) => to_value(v).unwrap(),
 		}
 	}
